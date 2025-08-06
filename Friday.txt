@@ -1,0 +1,211 @@
+import speech_recognition as sr
+import keyboard
+import torch
+import sounddevice as sd
+import webbrowser as wb
+from datetime import datetime, date
+import pyttsx3
+import requests
+from g4f.client import Client
+import re
+import omegaconf
+from num2words import num2words
+import pygame
+import sys
+import threading
+
+recognizer = sr.Recognizer()
+engine = pyttsx3.init()
+pygame.init()
+
+Google1, Google2 = "google", "гугл"
+Slith1, Slith2, Slith3 = "игра", "игру", "играть"
+Yout1, Yout2 = "youtube", "ютуб"
+mus1, mus2 = "музыка", "музыку"
+poc1, poc2 = "почта", "почту"
+time1, time2 = "время","времени"
+data1, data2 = "дата","число"
+weather1, weather2 = "погода","пагода"
+
+
+device = torch.device('cpu')
+model, _ = torch.hub.load(repo_or_dir='snakers4/silero-models',
+                         model='silero_tts',
+                         language='ru',
+                         speaker='v4_ru')
+
+def format(text):
+    def replace_num(match):
+        num = match.group()
+        if '.' in num:
+            integer, fraction = num.split('.')
+            return f"{num2words(int(integer), lang='ru')} целых {num2words(int(fraction), lang='ru')} десятых"
+        return num2words(int(num), lang='ru')
+    
+    text = re.sub(r'\b\d+\.?\d*\b', replace_num, text)
+    return text
+
+def speak(text):
+    audio = model.apply_tts(
+        text=text,
+        speaker='xenia', 
+        sample_rate=48000
+    )
+    sd.play(audio, 48000)
+    sd.wait()
+
+def Friday():
+    speak("Нажмите на кью чтобы говорить, если вы хотите использовать нейросеть то нажмите на йэ ")
+    print("Нажмите на Q чтобы говорить, если вы хотите использовать нейросеть, то нажмите на E...")
+    while True:
+        if keyboard.is_pressed('q'):
+            print("Клавиша нажата")
+            sd.stop()
+            speak("Слушаю ")
+            print("Слушаю...")
+            with sr.Microphone() as source:
+                sd.stop()
+                recognizer.adjust_for_ambient_noise(source)  
+                audio = recognizer.listen(source, timeout=0)
+                data = recognizer.recognize_google(audio, language="ru-RU").lower()  
+                print("Вы сказали:",data)
+
+                if Google1 in data or Google2 in data:
+                    wb.open("https://www.google.com/")
+                    speak("открываю ")
+                    print("Открываю...")
+                if Slith1 in data or Slith2 in data or Slith3 in data:
+                    wb.open("http://slither.com/io/")
+                    speak("включаю ")
+                    print("Включаю...")
+                if Yout1 in data or Yout2 in data:
+                    wb.open("https://www.youtube.com/")
+                    speak("открываю ")
+                    print("Открываю...")
+                if mus1 in data or mus2 in data:
+                    wb.open("https://www.youtube.com/watch?v=4xDzrJKXOOY")
+                    speak("включаю ")
+                    print("Включаю...")
+                if poc1 in data or poc2 in data:
+                    wb.open("https://mail.google.com") 
+                    speak("открываю ")
+                    print("Открываю...")
+                if time1 in data or time2 in data:
+                    now = datetime.now()
+                    hours_minutes = now.strftime("%H:%M")
+                    speak(format(hours_minutes))
+                    print(hours_minutes)
+                if data1 in data or data2 in data:
+                    current_date = date.today().strftime("%d %B %Y")
+                    speak(format(current_date))
+                    print(current_date)
+                if weather1 in data or weather2 in data:
+                    city = 'Санкт-Петербург'
+                    url = 'https://api.openweathermap.org/data/2.5/weather?q='+city+'&units=metric&lang=ru&appid=79d1ca96933b0328e1c7e3e7a26cb347'
+                    weather_data = requests.get(url).json()
+                    temperature = round(weather_data['main']['temp'])
+                    weather_desc = weather_data['weather'][0]['description']
+                    response = f"Сейчас в {city} {temperature} градусов, {weather_desc}"
+                    speak(format(response))
+                    print(response)
+                            
+        if keyboard.is_pressed('e'):
+            print("Клавиша нажата")
+            sd.stop()
+            speak("Слушаю ")
+            print("Слушаю...")
+            with sr.Microphone() as source:
+                sd.stop()
+                recognizer.adjust_for_ambient_noise(source)  
+                audio = recognizer.listen(source, timeout=0)
+                data = recognizer.recognize_google(audio, language="ru-RU").lower()  
+                print("Вы сказали:",data)
+
+                client = Client()
+                response = client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[{"role": "user", "content": data}],
+                            web_search=False
+                        )
+
+                formatted_response = format(response.choices[0].message.content)
+                speak(formatted_response)
+                print(formatted_response)
+
+        if keyboard.is_pressed('1'):
+            break
+            M()
+
+font = pygame.font.Font(None, 74)  
+button_font = pygame.font.Font(None, 50)  
+def draw_text(surface, text, font, color, x, y):
+    text_surface = font.render(text, True, color)
+    surface.blit(text_surface, (x, y))
+def draw_button(surface, text, font, color, rect, border_color):
+    pygame.draw.rect(surface, border_color, rect, 2)
+    text_surface = font.render(text, True, color)
+    text_rect = text_surface.get_rect(center=rect.center)
+    surface.blit(text_surface, text_rect)
+
+def Go():
+    window = pygame.display.set_mode((780, 760)) 
+    pygame.display.set_caption("Friday")
+    bg = pygame.image.load("C:\\Users\\zhosha\\Desktop\\Friday\\photo1.png")
+
+    running = True
+    while running: 
+            for event in pygame.event.get(): 
+                if event.type == pygame.QUIT: 
+                    running = False
+                elif event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_1:
+                        running = False
+                        M()
+                    
+            window.blit(bg, (0, 0))
+            pygame.display.update()
+
+def main():
+    assistant_thread = threading.Thread(target=Friday)
+    assistant_thread.start()
+    Go()
+
+def list():
+    window = pygame.display.set_mode((550, 800)) 
+    pygame.display.set_caption("Friday")
+    bg = pygame.image.load("C:\\Users\\zhosha\\Desktop\\Friday\\photo2.png")
+    running = True
+    while running: 
+            for event in pygame.event.get(): 
+                if event.type == pygame.QUIT: 
+                    running = False
+                elif event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_1:
+                        running = False
+                        M()
+            window.blit(bg, (0, 0))
+            pygame.display.update()
+
+def M():
+    window = pygame.display.set_mode((520, 700)) 
+    pygame.display.set_caption("Friday")
+    bg = pygame.image.load("C:\\Users\\zhosha\\Desktop\\Friday\\bg.png")
+    running = True
+    while running: 
+            for event in pygame.event.get(): 
+                if event.type == pygame.QUIT: 
+                    running = False
+                elif event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_1:
+                        running = False
+                        list()
+                    if event.key == pygame.K_2:
+                        running = False
+                        main()
+                    if event.key == pygame.K_3:
+                        sys.exit()
+                        
+            window.blit(bg, (0, 0))
+            pygame.display.update()
+
+M()
